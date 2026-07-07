@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DataForge |Data Preprocessing & Visualization</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8f9fa; color: #334155; }
+        .sidebar { height: 100vh; background: #1e293b; color: white; position: fixed; width: 250px; z-index: 1000; }
+        .main-content { margin-left: 250px; padding: 40px; }
+        .nav-link { color: #94a3b8; transition: 0.3s; border-radius: 8px; margin: 5px 15px; cursor: pointer; border: none; background: none; text-align: left; width: 85%; }
+        .nav-link:hover, .nav-link.active { background: #334155 !important; color: #38bdf8 !important; }
+        .nav-link i { margin-right: 10px; width: 20px; }
+        .card { border: none; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        .preview-container { max-height: 400px; overflow: auto; border-radius: 8px; border: 1px solid #e2e8f0; font-size: 0.85rem; }
+        .hidden-content { display: none; }
+        .stat-card { border-left: 5px solid #3b82f6; }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar d-flex flex-column p-3">
+        <h3 class="text-center mb-4 fw-bold text-info"><i class="fas fa-microchip"></i> DataForge</h3>
+        <ul class="nav nav-pills flex-column mb-auto">
+            <li class="nav-item">
+                <a href="/" class="nav-link {% if not processed %}active{% endif %}">
+                    <i class="fas fa-upload"></i> Upload
+                </a>
+            </li>
+            
+            {% if processed %}
+            <li>
+                <button class="nav-link active" id="nav-prep" onclick="toggleView('prep')">
+                    <i class="fas fa-broom"></i> Data Preprocessing
+                </button>
+            </li>
+            <li>
+                <button class="nav-link" id="nav-res" onclick="toggleView('res')">
+                    <i class="fas fa-poll"></i> Result & Viz
+                </button>
+            </li>
+            {% endif %}
+
+            <li class="nav-item mt-3">
+                <small class="text-uppercase text-muted px-3" style="font-size: 0.7rem;">Coming Soon</small>
+            </li>
+            <li><a href="#" class="nav-link disabled text-muted"><i class="fas fa-robot"></i> ML Training</a></li>
+        </ul>
+        <hr>
+        <div class="px-3 pb-3"><small class="text-muted">v2.1 Stable</small></div>
+    </div>
+
+    <div class="main-content">
+        <div class="container-fluid">
+            
+            {% if not uploaded and not processed %}
+            <div class="row justify-content-center">
+                <div class="col-md-8 text-center mt-5">
+                    <h1 class="fw-bold mb-3">Clean Your Data in Seconds</h1>
+                    <div class="card p-5" style="border: 2px dashed #cbd5e1; background: #fff;">
+                        <form action="/upload" method="post" enctype="multipart/form-data">
+                            <i class="fas fa-cloud-upload-alt fa-3x text-primary mb-3"></i>
+                            <input type="file" name="file" class="form-control mb-3" required>
+                            <button type="submit" class="btn btn-primary w-100 fw-bold">Upload Dataset</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+
+            {% if uploaded %}
+            <div class="card p-5 text-center shadow-sm mt-5">
+                <h2 class="text-success"><i class="fas fa-check-circle"></i> Upload Successful</h2>
+                <p class="text-muted">Dataset is ready for automated cleaning.</p>
+                <a href="/process" class="btn btn-lg btn-primary px-5 mt-3">Run Preprocessing <i class="fas fa-magic ms-2"></i></a>
+            </div>
+            {% endif %}
+
+            {% if processed %}
+            
+            <div id="prep-content">
+                <h2 class="fw-bold mb-4">Preprocessing Summary</h2>
+                
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="card p-3 stat-card" style="border-left-color: #6366f1;">
+                            <small class="text-muted">Total Rows (Before)</small>
+                            <h4 class="fw-bold mb-0">{{ summary.rows_before }}</h4>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card p-3 stat-card" style="border-left-color: #10b981;">
+                            <small class="text-muted">Total Rows (After)</small>
+                            <h4 class="fw-bold mb-0">{{ summary.rows_after }}</h4>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card p-3 stat-card">
+                            <small class="text-muted">Encoding</small>
+                            <h4 class="fw-bold mb-0">{{ summary.encoding }}</h4>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card p-3 stat-card" style="border-left-color: #ef4444;">
+                            <small class="text-muted">Duplicates Removed</small>
+                            <h4 class="fw-bold mb-0">{{ summary.duplicates_removed }}</h4>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card p-4 mb-4">
+                    <h5 class="fw-bold mb-2 text-warning">Dropped Columns:</h5>
+                    <p class="text-muted">{% if summary.dropped_columns %}{{ summary.dropped_columns|join(', ') }}{% else %}None{% endif %}</p>
+                </div>
+
+                <div class="card p-4">
+                    <h5 class="fw-bold mb-3"><i class="fas fa-history me-2"></i>Operation Log</h5>
+                    <ul class="list-group list-group-flush">
+                        {% for col, method in summary.filled_values.items() %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            {{ col }} <span class="badge bg-info rounded-pill">{{ method }}</span>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+
+            <div id="res-content" class="hidden-content">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h2 class="fw-bold">Cleaned Data Result</h2>
+                    <a href="/download" class="btn btn-success"><i class="fas fa-download me-2"></i>Download CSV</a>
+                </div>
+
+                <div class="card p-4 mb-5">
+                    <h5 class="fw-bold mb-3"><i class="fas fa-table me-2"></i>Data Preview (First 10 Rows)</h5>
+                    <div class="preview-container">
+                        {{ preview|safe }}
+                    </div>
+                </div>
+
+                <div class="card p-4 bg-light shadow-sm">
+                    <h4 class="fw-bold mb-3 text-primary"><i class="fas fa-chart-line me-2"></i>Visual Comparison</h4>
+                    <div class="row align-items-end g-3">
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold">Select Column to Compare:</label>
+                            <select id="column-dropdown" class="form-select"></select>
+                        </div>
+                        <div class="col-md-3">
+                            <button class="btn btn-primary w-100" onclick="generateComparison()">Generate Plots</button>
+                        </div>
+                    </div>
+
+                    <div id="viz-container" class="mt-4 hidden-content">
+    <div class="row g-4">
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <h6 class="text-muted mb-3"><i class="fas fa-chart-area me-2"></i>Distribution Comparison</h6>
+                    <img id="dist-plot" class="img-fluid rounded" alt="Distribution Plot">
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card shadow-sm border-0">
+                <div class="card-body">
+                    <h6 class="text-muted mb-3"><i class="fas fa-box me-2"></i>Outlier Comparison</h6>
+                    <img id="box-plot" class="img-fluid rounded" alt="Box Plot">
+                </div>
+            </div>
+        </div>
+        <div class="col-12">
+            <div class="alert alert-info py-3 mb-4 shadow-sm">
+                <div class="row text-center">
+                    <div class="col-md-4">
+                        <p class="mb-0 text-muted small uppercase">Variance Before</p>
+                        <h5 class="mb-0"><strong id="var-before">--</strong></h5>
+                    </div>
+                    <div class="col-md-4">
+                        <p class="mb-0 text-muted small uppercase">Variance After</p>
+                        <h5 class="mb-0"><strong id="var-after">--</strong></h5>
+                    </div>
+                    <div class="col-md-4 border-start border-info">
+                        <p class="mb-0 text-muted small uppercase">Difference</p>
+                        <h5 class="mb-0 text-primary"><strong id="var-diff">--</strong></h5>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+            {% endif %}
+
+        </div>
+    </div>
+
+    <script>
+        function toggleView(view) {
+            const prep = document.getElementById('prep-content');
+            const res = document.getElementById('res-content');
+            const navPrep = document.getElementById('nav-prep');
+            const navRes = document.getElementById('nav-res');
+
+            if (view === 'prep') {
+                prep.classList.remove('hidden-content');
+                res.classList.add('hidden-content');
+                navPrep.classList.add('active');
+                navRes.classList.remove('active');
+            } else {
+                prep.classList.add('hidden-content');
+                res.classList.remove('hidden-content');
+                navPrep.classList.remove('active');
+                navRes.classList.add('active');
+                loadColumns(); // Populate dropdown when result tab is opened
+            }
+        }
+
+        function loadColumns() {
+            fetch('/get_columns')
+                .then(res => res.json())
+                .then(data => {
+                    const dropdown = document.getElementById('column-dropdown');
+                    dropdown.innerHTML = '<option value="">Choose a numeric column...</option>';
+                    data.columns.forEach(col => {
+                        dropdown.innerHTML += `<option value="${col}">${col}</option>`;
+                    });
+                });
+        }
+
+        function generateComparison() {
+            const col = document.getElementById('column-dropdown').value;
+            if (!col) return alert("Please select a column first!");
+
+            fetch('/visualize', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({column: col})
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) return alert(data.error);
+                
+                document.getElementById('viz-container').classList.remove('hidden-content');
+                document.getElementById('dist-plot').src = "data:image/png;base64," + data.plots.dist;
+                document.getElementById('box-plot').src = "data:image/png;base64," + data.plots.box;
+                //document.getElementById('missing-plot').src = "data:image/png;base64," + data.plots.missing;
+                
+                document.getElementById('var-before').innerText = data.stats.var_before;
+                document.getElementById('var-after').innerText = data.stats.var_after;
+                document.getElementById('var-diff').innerText = data.stats.diff;
+            });
+        }
+    </script>
+</body>
+</html>
